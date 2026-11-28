@@ -4,7 +4,7 @@
 
 Upgrade the existing offline tool rather than creating a platform. The public 0.1.0 tag and artifacts are immutable. This work was published as 0.2.0 from commit `0f08489`; its tag CI matrix succeeded. Capture remains explicit local HF fast-tokenizer JSON with trusted text-only templates, no model, no remote code or downloads. Core-only compare remains dependency-free. Python >=3.11; tested capture versions remain Transformers 5.8.0, tokenizers 0.22.2, Jinja2 3.1.6.
 
-Snapshot schema stays v1 and accepts producers chat-input-contract/0.1.0 and chat-input-contract/0.2.0. Captures use the new producer. Legacy compare_snapshots and default compare CLI keep report v1, preserving its observational stage codes. Observations are not causal claims; a changed rendering can explain downstream token changes. Existing genuine v0.1.0 self-authored snapshots are used as compatibility controls.
+Snapshot schema stays v1 and accepts producers chat-input-contract/0.1.0 and chat-input-contract/0.2.0. The 0.2.0 release used its matching producer. Current 0.2.1 captures write `chat-input-contract/0.2.1`, which is also accepted without changing schema v1. Legacy compare_snapshots and default compare CLI keep report v1, preserving its observational stage codes. Observations are not causal claims; a changed rendering can explain downstream token changes. Existing genuine v0.1.0 self-authored snapshots are used as compatibility controls.
 
 ## Capture hardening from reproduced defects
 

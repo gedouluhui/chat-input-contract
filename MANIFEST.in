@@ -1,4 +1,5 @@
-include LICENSE README.md README.zh-CN.md pyproject.toml
+include LICENSE README.md README.zh-CN.md pyproject.toml CONTRIBUTING.md CHANGELOG.md SECURITY.md CODE_OF_CONDUCT.md
+include scripts/check_docs.py
 recursive-include docs *.md *.html
 recursive-include tests *.py *.json
 prune artifacts
