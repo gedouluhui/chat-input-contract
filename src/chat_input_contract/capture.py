@@ -271,7 +271,7 @@ def execute_capture(manifest: dict, raw: bytes, template_raw: bytes) -> dict:
         tokenizer = PreTrainedTokenizerFast(tokenizer_object=backend, chat_template=template,
                                            **manifest['special_tokens'])
         result = {
-            'schema_version': 1, 'producer': 'chat-input-contract/0.2.0',
+            'schema_version': 1, 'producer': 'chat-input-contract/0.2.1',
             'runtime': {name: importlib.metadata.version(name) for name in ('transformers', 'tokenizers', 'jinja2')},
             'artifacts': {
                 'tokenizer_sha256': digest(raw), 'template_sha256': digest(template_raw),

@@ -21,7 +21,9 @@ class CompatibilityTests(unittest.TestCase):
 
     def test_new_producer_compares_to_old_under_same_contract(self):
         old = json.loads((Path(__file__).parent/'fixtures/v0_1_direct.json').read_bytes())
-        new = copy.deepcopy(old); new['producer'] = 'chat-input-contract/0.2.0'
+        new = copy.deepcopy(old); new['producer'] = 'chat-input-contract/0.2.1'
+        self.assertEqual(compare_snapshots(old, new)['status'], 'match')
+        new['producer'] = 'chat-input-contract/0.2.0'
         self.assertEqual(compare_snapshots(old, new)['status'], 'match')
         new['producer'] = 'unknown/future'
         with self.assertRaises(ValueError): validate_snapshot(new)

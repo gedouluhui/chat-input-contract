@@ -24,7 +24,7 @@ chat-input-contract check manifest.json --baseline baseline.json --json check.js
 
 The terminal shows bounded case indices, the first observed stage and positions, not prompt text or token values. Explanatory reports split small changes into bounded windows—for example, the inserted BOS at the beginning and EOS at the end—rather than only saying “token 1 differs.” Large alignments fall back to an explicitly labelled enclosing range; this is not a claim of a unique/minimal edit script.
 
-`check` emits report **v2**. Existing `compare` and Python `compare_snapshots` retain report **v1** by default; `compare --explain` opts into v2. Both genuine 0.1.0 snapshots and 0.2.0 captures are readable. Full export is still opt-in; v2 exports only clipped change previews, not entire captured prompts.
+`check` emits report **v2**. Existing `compare` and Python `compare_snapshots` retain report **v1** by default; `compare --explain` opts into v2. Genuine 0.1.0 and 0.2.0 snapshots remain readable, while current captures use producer 0.2.1. Full export is still opt-in; v2 exports only clipped change previews, not entire captured prompts.
 
 ## The bug you can reproduce in one command
 
@@ -201,7 +201,7 @@ Expected: The duplicate-special-token path is reported as drift and exits 1.
 Evidence uses original local fixtures and real Transformers/tokenizers calls, strict input and coverage checks, duplicate-special-token drift and repair, output preservation, privacy behavior, HTML escaping, and in-memory mutation controls. Coverage is the declared local fast-tokenizer/text-message subset, not model inference or serving parity.
 
 ### Support status
-Version 0.2.0 supports Python 3.11+. Capture is pinned to Transformers 5.8.0, tokenizers 0.22.2, and Jinja2 3.1.6; newer versions are not implicitly certified. Saved-snapshot comparison has no third-party runtime dependencies. Maintenance is best-effort with no SLA.
+Version 0.2.1 supports Python 3.11+. Capture is pinned to Transformers 5.8.0, tokenizers 0.22.2, and Jinja2 3.1.6; newer versions are not implicitly certified. Saved-snapshot comparison has no third-party runtime dependencies. Maintenance is best-effort with no SLA.
 
 ### Limitations
 AutoTokenizer discovery, custom/slow tokenizers, multimodal/tool inputs, arbitrary template kwargs, batching/padding/truncation, live vLLM/llama.cpp parity, and model-quality evaluation are unsupported. Snapshots contain sensitive rendered prompts and reversible token information.
