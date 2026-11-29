@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Contain timed-out Windows capture workers and their descendants with kill-on-close Job Objects while preserving POSIX process-group cleanup and bounded IPC.
+
 ## 0.2.1 — 2026-11-28
 
 - Bound capture stdout/stderr and address space, enforce deadline-bounded pipe cleanup, and contain POSIX worker descendants with process groups.

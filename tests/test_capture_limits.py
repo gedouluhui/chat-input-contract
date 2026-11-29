@@ -95,6 +95,42 @@ class CaptureLimitTests(unittest.TestCase):
             self.assert_capture_error('CAPTURE_TIMEOUT', worker)
         self.assertFalse(process_is_running(int(pid_file.read_text(encoding='ascii'))))
 
+    @unittest.skipUnless(os.name == 'nt', 'Windows Job Object containment is Windows-only')
+    def test_timeout_kills_windows_worker_and_all_descendants(self):
+        parent_pid_file = self.root / 'parent.pid'
+        child_pid_file = self.root / 'child.pid'
+        grandchild_pid_file = self.root / 'grandchild.pid'
+        pid_files = (parent_pid_file, child_pid_file, grandchild_pid_file)
+        grandchild = (
+            "import os, pathlib, time; "
+            f"pathlib.Path({str(grandchild_pid_file)!r}).write_text(str(os.getpid())); "
+            "time.sleep(60)")
+        child = (
+            "import os, pathlib, subprocess, sys, time; "
+            f"pathlib.Path({str(child_pid_file)!r}).write_text(str(os.getpid())); "
+            f"subprocess.Popen([sys.executable, '-c', {grandchild!r}], "
+            "stdout=sys.stdout, stderr=sys.stderr); time.sleep(60)")
+        worker = self.worker(
+            "import os, pathlib, subprocess, sys, time; "
+            f"pathlib.Path({str(parent_pid_file)!r}).write_text(str(os.getpid())); "
+            f"subprocess.Popen([sys.executable, '-c', {child!r}], "
+            "stdout=sys.stdout, stderr=sys.stderr); time.sleep(60)")
+        pids = []
+        try:
+            with patch('chat_input_contract.capture.CAPTURE_TIMEOUT_SECONDS', 2):
+                self.assert_capture_error('CAPTURE_TIMEOUT', worker)
+            for name, path in zip(('parent', 'child', 'grandchild'), pid_files):
+                self.assertTrue(path.is_file(), f'{name} did not start before the timeout')
+                pids.append(int(path.read_text(encoding='ascii')))
+            self.assertEqual(len(set(pids)), 3)
+            for name, pid in zip(('parent', 'child', 'grandchild'), pids):
+                self.assertFalse(process_is_running(pid), f'{name} {pid} survived CAPTURE_TIMEOUT')
+        finally:
+            for pid in reversed(pids):
+                if process_is_running(pid):
+                    subprocess.run(['taskkill', '/PID', str(pid), '/T', '/F'],
+                                   capture_output=True, timeout=5)
+
     def test_inherited_pipe_descendant_cannot_block_deadline(self):
         pid_file = self.root / 'descendant.pid'
         worker = self.worker(
