@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 — 2026-11-30
 
 - Contain timed-out Windows capture workers and their descendants with kill-on-close Job Objects while preserving POSIX process-group cleanup and bounded IPC.
+
+## Unreleased
 
 ## 0.2.1 — 2026-11-28
 
