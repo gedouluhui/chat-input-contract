@@ -202,7 +202,7 @@ class CaptureLimitTests(unittest.TestCase):
 
     def test_v1_v2_producers_remain_compatible(self):
         for producer in ('chat-input-contract/0.1.0', 'chat-input-contract/0.2.0',
-                         'chat-input-contract/0.2.1'):
+                         'chat-input-contract/0.2.2'):
             with self.subTest(producer=producer):
                 value = json.loads(json.dumps(snapshot()))
                 value['producer'] = producer
