@@ -22,6 +22,11 @@ dependencies = []
 [project.optional-dependencies]
 capture = ["transformers==5.8.0", "tokenizers==0.22.2", "jinja2==3.1.6"]
 
+[project.urls]
+Homepage = "https://gedouluhui.github.io/chat-input-contract/example.html"
+Documentation = "https://github.com/gedouluhui/chat-input-contract/blob/main/README.md"
+Issues = "https://github.com/gedouluhui/chat-input-contract/issues"
+
 [project.scripts]
 chat-input-contract = "chat_input_contract.cli:main"
 
