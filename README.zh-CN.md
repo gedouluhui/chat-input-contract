@@ -83,7 +83,7 @@ chat-input-contract compare demo-output/direct-snapshot.json demo-output/broken-
 证据使用原创本地 fixture 和真实 Transformers/tokenizers 调用、严格输入与覆盖检查、重复特殊 token 漂移及修复、输出保护、隐私行为、HTML 转义和内存变异对照。覆盖范围是声明的本地 fast-tokenizer/文本消息子集，不是模型推理或在线服务一致性。
 
 ### 支持状态
-版本 0.2.1 支持 Python 3.11+。采集固定使用 Transformers 5.8.0、tokenizers 0.22.2 和 Jinja2 3.1.6；不隐式认证更新版本。已保存快照对比无第三方运行时依赖。维护为尽力而为，不提供 SLA。
+版本 0.2.2 支持 Python 3.11+。采集固定使用 Transformers 5.8.0、tokenizers 0.22.2 和 Jinja2 3.1.6；不隐式认证更新版本。已保存快照对比无第三方运行时依赖。维护为尽力而为，不提供 SLA。
 
 ### 限制
 不支持 AutoTokenizer 发现、自定义/慢速 tokenizer、多模态/工具输入、任意模板参数、批处理/填充/截断、在线 vLLM/llama.cpp 一致性或模型质量评估。快照包含敏感的渲染提示词和可逆 token 信息。

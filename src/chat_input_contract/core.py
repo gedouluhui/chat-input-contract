@@ -89,7 +89,7 @@ def validate_snapshot(snapshot: dict) -> None:
         require(total <= MAX_TOTAL_IDS, 'Total token budget exceeded.', 'BUDGET_EXCEEDED')
     require(snapshot['schema_version'] == 1 and
             snapshot['producer'] in ('chat-input-contract/0.1.0', 'chat-input-contract/0.2.0',
-                                     'chat-input-contract/0.2.1'),
+                                     'chat-input-contract/0.2.1', 'chat-input-contract/0.2.2'),
             'Snapshot version is structurally valid but unsupported.', 'UNSUPPORTED_VERSION')
 
 
