@@ -62,6 +62,7 @@ class ReportTests(unittest.TestCase):
         self.assertIn('2 change windows', html)
         self.assertIn('Baseline [', html)
         self.assertIn('Content included', html)
+        self.assertIn('original messages/tool data', html)
         self.assertIn('<details class="case" open>', html)
 
     def test_v2_incomparable_pipeline_is_not_false_green(self):

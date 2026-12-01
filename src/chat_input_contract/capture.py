@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import copy
 import ctypes
 from dataclasses import dataclass
 import hashlib
@@ -14,8 +15,8 @@ import subprocess
 import sys
 import threading
 import time
-from .core import (MAX_CASES, MAX_CHARS, MAX_SEQUENCE, MAX_TOTAL_IDS, exact_keys,
-                   require, text, validate_options, validate_snapshot)
+from .core import (MAX_CASES, MAX_CHARS, MAX_SEQUENCE, MAX_TOTAL_IDS, canonical_digest,
+                   exact_keys, require, text, validate_messages, validate_options, validate_snapshot)
 from .errors import ContractError
 from .io import decode_json, json_bytes, load_json, read_bytes
 
@@ -394,18 +395,13 @@ def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def canonical_digest(value):
-    return digest(json.dumps(value, ensure_ascii=False, allow_nan=False,
-                             sort_keys=True, separators=(',', ':')).encode('utf-8'))
-
-
 def manifest_inputs(path):
     """Validate before importing Transformers; return manifest and exact local inputs."""
     manifest_path = Path(path).resolve()
     manifest = load_json(manifest_path, max_bytes=2 * 1024 * 1024)
     code = 'INVALID_MANIFEST'
     exact_keys(manifest, {'schema_version', 'tokenizer', 'template', 'special_tokens', 'options', 'cases'}, code)
-    require(type(manifest['schema_version']) is int and manifest['schema_version'] == 1,
+    require(type(manifest['schema_version']) is int and manifest['schema_version'] in (1, 2),
             'Unknown manifest version.', code)
     for key in ('tokenizer', 'template'):
         name = manifest[key]
@@ -426,13 +422,8 @@ def manifest_inputs(path):
         require(text(ident, nonempty=True) and len(ident) <= 128, 'Invalid case identifier.', code)
         require(ident not in seen, 'Duplicate case identifier.', code)
         seen.add(ident)
-        require(type(case['messages']) is list and bool(case['messages']), 'Messages must be nonempty.', code)
-        for message in case['messages']:
-            exact_keys(message, {'role', 'content'}, code)
-            require(message['role'] in ('system', 'user', 'assistant'), 'Unsupported message role.', code)
-            require(text(message['content']), 'Only text messages are supported.', code)
-            chars += len(message['content'])
-            require(chars <= MAX_CHARS, 'Message character budget exceeded.', 'BUDGET_EXCEEDED')
+        chars += validate_messages(case['messages'], code, rich=manifest['schema_version'] == 2)
+        require(chars <= MAX_CHARS, 'Message character budget exceeded.', 'BUDGET_EXCEEDED')
     tokenizer = (manifest_path.parent / manifest['tokenizer']).resolve()
     template = (manifest_path.parent / manifest['template']).resolve()
     return manifest, (manifest_path, tokenizer, template)
@@ -501,7 +492,7 @@ def execute_capture(manifest: dict, raw: bytes, template_raw: bytes) -> dict:
         tokenizer = PreTrainedTokenizerFast(tokenizer_object=backend, chat_template=template,
                                            **manifest['special_tokens'])
         result = {
-            'schema_version': 1, 'producer': 'chat-input-contract/0.2.2',
+            'schema_version': manifest['schema_version'], 'producer': 'chat-input-contract/0.2.2',
             'runtime': {name: importlib.metadata.version(name) for name in ('transformers', 'tokenizers', 'jinja2')},
             'artifacts': {
                 'tokenizer_sha256': digest(raw), 'template_sha256': digest(template_raw),
@@ -513,6 +504,8 @@ def execute_capture(manifest: dict, raw: bytes, template_raw: bytes) -> dict:
         total = 0
         for case in manifest['cases']:
             messages = case['messages']
+            recorded_messages = copy.deepcopy(messages)
+            messages_sha256 = canonical_digest(recorded_messages)
             rendered = tokenizer.apply_chat_template(messages, tokenize=False, **flags)
             require(type(rendered) is str, 'Expected a text rendering.', 'CAPTURE_FAILED')
             require(len(rendered) <= MAX_CHARS, 'Render budget exceeded.', 'BUDGET_EXCEEDED')
@@ -529,11 +522,14 @@ def execute_capture(manifest: dict, raw: bytes, template_raw: bytes) -> dict:
                 postprocessed if options['add_special_tokens'] else unprocessed)
             total += len(selected)
             require(total <= MAX_TOTAL_IDS, 'Total token budget exceeded.', 'BUDGET_EXCEEDED')
-            result['cases'].append({'id': case['id'], 'messages_sha256': canonical_digest(messages),
-                                    'rendered_text': rendered, 'input_ids': selected,
-                                    'tokens': tokenizer.convert_ids_to_tokens(selected),
-                                    'direct_ids': direct, 'unprocessed_ids': unprocessed,
-                                    'postprocessed_ids': postprocessed})
+            captured = {'id': case['id'], 'messages_sha256': messages_sha256,
+                        'rendered_text': rendered, 'input_ids': selected,
+                        'tokens': tokenizer.convert_ids_to_tokens(selected),
+                        'direct_ids': direct, 'unprocessed_ids': unprocessed,
+                        'postprocessed_ids': postprocessed}
+            if manifest['schema_version'] == 2:
+                captured['messages'] = recorded_messages
+            result['cases'].append(captured)
         validate_snapshot(result)
         # A successful capture must be serializable within its own reader's limit.
         json_bytes(result)
