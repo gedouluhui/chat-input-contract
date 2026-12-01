@@ -1,5 +1,7 @@
 import copy
+import hashlib
 import importlib
+import json
 import unittest
 
 
@@ -16,6 +18,34 @@ def snapshot():
                    'tokens': ['<bos>', 'hello', '<eos>'],
                    'direct_ids': [1, 4, 2], 'unprocessed_ids': [1, 4, 2],
                    'postprocessed_ids': [1, 1, 4, 2, 2]}]}
+
+
+def canonical_sha256(value):
+    raw = json.dumps(value, ensure_ascii=False, allow_nan=False,
+                     sort_keys=True, separators=(',', ':')).encode('utf-8')
+    return hashlib.sha256(raw).hexdigest()
+
+
+def rich_messages():
+    return [
+        {'role': 'user', 'content': [{'type': 'text', 'text': 'private-user-text'}]},
+        {'role': 'assistant', 'content': None, 'tool_calls': [{
+            'id': 'call-1', 'type': 'function',
+            'function': {'name': 'lookup', 'arguments': '{"query":"private-query"}'},
+        }]},
+        {'role': 'tool', 'tool_call_id': 'call-1', 'content': 'private-tool-result'},
+        {'role': 'assistant', 'content': 'done'},
+    ]
+
+
+def v2_snapshot(messages=None):
+    value = snapshot()
+    value['schema_version'] = 2
+    value['producer'] = 'chat-input-contract/0.2.2'
+    messages = rich_messages() if messages is None else messages
+    value['cases'][0]['messages'] = copy.deepcopy(messages)
+    value['cases'][0]['messages_sha256'] = canonical_sha256(messages)
+    return value
 
 
 class CoreTests(unittest.TestCase):
@@ -44,6 +74,126 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(result['case_results'][0]['content']['baseline']['input_ids'], [1, 4, 2])
         result['case_results'][0]['content']['baseline']['input_ids'][0] = 99
         self.assertEqual(self.a['cases'][0]['input_ids'][0], 1)
+
+    def test_v2_rich_snapshot_validates_canonical_fingerprint_and_replays(self):
+        value = v2_snapshot()
+        self.core.validate_snapshot(value)
+        replay = json.loads(json.dumps(value))
+        self.assertEqual(self.core.compare_snapshots(value, replay)['status'], 'match')
+        self.assertEqual(replay['cases'][0]['messages'], rich_messages())
+
+    def test_v2_text_snapshot_compares_to_v1_under_same_fingerprint(self):
+        messages = [{'role': 'user', 'content': 'hello'}]
+        legacy = snapshot()
+        legacy['cases'][0]['messages_sha256'] = canonical_sha256(messages)
+        current = v2_snapshot(messages)
+        self.assertEqual(self.core.compare_snapshots(legacy, current)['status'], 'match')
+
+    def test_v2_fingerprint_is_canonical_across_object_key_order(self):
+        value = v2_snapshot()
+        reordered = copy.deepcopy(value)
+        reordered['cases'][0]['messages'] = [dict(reversed(list(message.items())))
+                                             for message in reordered['cases'][0]['messages']]
+        self.core.validate_snapshot(reordered)
+        self.assertEqual(self.core.compare_snapshots(value, reordered)['status'], 'match')
+
+    def test_v2_tool_argument_change_is_attributed_to_input_stage(self):
+        from chat_input_contract.explain import explain_snapshots
+        baseline = v2_snapshot()
+        candidate = copy.deepcopy(baseline)
+        candidate['cases'][0]['messages'][1]['tool_calls'][0]['function']['arguments'] = '{"query":"other"}'
+        candidate['cases'][0]['messages_sha256'] = canonical_sha256(candidate['cases'][0]['messages'])
+        row = explain_snapshots(baseline, candidate)['case_results'][0]
+        self.assertEqual(row['status'], 'incomparable')
+        self.assertEqual(row['stages'], ['INPUT_CHANGED'])
+        self.assertEqual(row['analysis']['earliest_stage'], 'inputs')
+
+    def test_v2_parallel_calls_and_typed_image_parts_are_accepted(self):
+        messages = [
+            {'role': 'user', 'content': [
+                {'type': 'text', 'text': 'describe'},
+                {'type': 'image_url', 'image_url': {'url': 'https://example.invalid/image.png', 'detail': 'high'}},
+            ]},
+            {'role': 'assistant', 'content': None, 'tool_calls': [
+                {'id': 'a', 'type': 'function', 'function': {'name': 'one', 'arguments': '{}'}},
+                {'id': 'b', 'type': 'function', 'function': {'name': 'two', 'arguments': '{}'}},
+            ]},
+            {'role': 'tool', 'tool_call_id': 'b', 'content': 'second'},
+            {'role': 'tool', 'tool_call_id': 'a', 'content': 'first'},
+            {'role': 'assistant', 'content': 'done'},
+        ]
+        self.core.validate_snapshot(v2_snapshot(messages))
+
+    def test_v2_requires_messages_and_matching_canonical_fingerprint(self):
+        for mutate in (
+                lambda s: s['cases'][0].pop('messages'),
+                lambda s: s['cases'][0].update(messages_sha256='0'*64),
+                lambda s: s['cases'][0]['messages'][2].update(tool_call_id='other')):
+            with self.subTest(mutate=mutate):
+                value = v2_snapshot(); mutate(value)
+                with self.assertRaises(ValueError):
+                    self.core.validate_snapshot(value)
+
+    def test_v2_malformed_tool_calls_are_rejected(self):
+        mutations = [
+            lambda m: m[1]['tool_calls'][0].pop('id'),
+            lambda m: m[1]['tool_calls'][0].update(type='other'),
+            lambda m: m[1]['tool_calls'][0]['function'].update(arguments='{bad'),
+            lambda m: m[1]['tool_calls'][0]['function'].update(arguments='[]'),
+            lambda m: m[1]['tool_calls'][0]['function'].update(arguments='{"x":NaN}'),
+            lambda m: m[1]['tool_calls'][0]['function'].update(arguments='{"x":1,"x":2}'),
+            lambda m: m[1]['tool_calls'].append(copy.deepcopy(m[1]['tool_calls'][0])),
+            lambda m: m[2].update(tool_call_id='missing'),
+            lambda m: m.insert(3, copy.deepcopy(m[2])),
+            lambda m: m.pop(2),
+            lambda m: m.__setitem__(2, {'role': 'user', 'content': 'interrupt'}),
+            lambda m: m[0].update(content=[{'type': 'unknown', 'text': 'x'}]),
+            lambda m: m[0].update(content=[{'type': 'text'}]),
+            lambda m: m[3].update(content=None),
+            lambda m: m[3].update(tool_calls=None),
+            lambda m: m.extend([
+                {'role': 'assistant', 'content': None, 'tool_calls': [{
+                    'id': 'call-1', 'type': 'function',
+                    'function': {'name': 'lookup', 'arguments': '{}'},
+                }]},
+                {'role': 'tool', 'tool_call_id': 'call-1', 'content': 'again'},
+            ]),
+        ]
+        for mutate in mutations:
+            with self.subTest(mutate=mutate):
+                messages = rich_messages(); mutate(messages)
+                with self.assertRaises(ValueError):
+                    self.core.validate_messages(messages)
+
+    def test_v2_typed_content_and_tool_call_budgets_are_bounded(self):
+        messages = rich_messages()
+        messages[0]['content'] = [{'type': 'text', 'text': 'x'}] * 257
+        with self.assertRaises(ValueError) as caught:
+            self.core.validate_messages(messages)
+        self.assertEqual(caught.exception.code, 'BUDGET_EXCEEDED')
+        messages = rich_messages()
+        messages[1]['tool_calls'][0]['function']['arguments'] = '{"x":"' + 'x' * 1_000_001 + '"}'
+        with self.assertRaises(ValueError) as caught:
+            self.core.validate_messages(messages)
+        self.assertEqual(caught.exception.code, 'BUDGET_EXCEEDED')
+
+    def test_v1_message_count_behavior_is_unchanged(self):
+        messages = [{'role': 'user', 'content': ''} for _ in range(1_025)]
+        self.assertEqual(self.core.validate_messages(messages, rich=False), 0)
+        with self.assertRaises(ValueError) as caught:
+            self.core.validate_messages(messages)
+        self.assertEqual(caught.exception.code, 'BUDGET_EXCEEDED')
+
+    def test_v2_messages_are_redacted_by_default_and_opt_in_is_detached(self):
+        value = v2_snapshot()
+        redacted = self.core.compare_snapshots(value, copy.deepcopy(value))
+        self.assertNotIn('private-user-text', str(redacted))
+        self.assertNotIn('private-query', str(redacted))
+        exported = self.core.compare_snapshots(value, copy.deepcopy(value), include_content=True)
+        content = exported['case_results'][0]['content']['baseline']
+        self.assertEqual(content['messages'], rich_messages())
+        content['messages'][0]['content'][0]['text'] = 'changed'
+        self.assertEqual(value['cases'][0]['messages'][0]['content'][0]['text'], 'private-user-text')
 
     def test_vocabulary_change_even_with_identical_ids(self):
         self.b['artifacts']['vocabulary_sha256'] = 'e'*64

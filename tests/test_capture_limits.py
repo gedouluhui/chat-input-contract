@@ -172,7 +172,7 @@ class CaptureLimitTests(unittest.TestCase):
 
     def test_structurally_valid_new_schema_is_unsupported(self):
         value = snapshot()
-        value['schema_version'] = 2
+        value['schema_version'] = 3
         with self.assertRaises(ContractError) as caught:
             validate_snapshot(value)
         self.assertEqual(caught.exception.code, 'UNSUPPORTED_VERSION')
@@ -186,7 +186,7 @@ class CaptureLimitTests(unittest.TestCase):
 
     def test_malformed_new_schema_remains_invalid_snapshot(self):
         value = snapshot()
-        value['schema_version'] = 2
+        value['schema_version'] = 3
         value['cases'][0]['tokens'] = 'not-a-list'
         with self.assertRaises(ContractError) as caught:
             validate_snapshot(value)

@@ -1,6 +1,6 @@
-# Chat Input Contract — v1 data contract
+# Chat Input Contract — v1/v2 data contract
 
-The original v1 fields below remain the compatibility contract. Version 0.2.1 accepts producer identifiers `chat-input-contract/0.1.0`, `chat-input-contract/0.2.0`, and `chat-input-contract/0.2.1`, writes the latter, and retains the opt-in report v2 and live-check workflow. See [0.2 design and hardening](UPGRADE_0_2.md) for exact extensions and the correction that prevents attributing inconsistent routes to postprocessing. New captures reject observed route inconsistency; old snapshots remain readable.
+The original v1 fields remain the compatibility contract. Version 0.2.2 accepts v1 snapshots from producers `chat-input-contract/0.1.0` through `chat-input-contract/0.2.2`, accepts manifest/snapshot schema v2 for structured tool and typed-content inputs, and writes producer `chat-input-contract/0.2.2`. V1 manifests still produce the exact v1 snapshot shape. The opt-in report v2 and live-check workflow are unchanged. See [0.2 design and hardening](UPGRADE_0_2.md) for the earlier extensions and the correction that prevents attributing inconsistent routes to postprocessing. New captures reject observed route inconsistency; old snapshots remain readable.
 
 ## Purpose
 
@@ -8,7 +8,7 @@ An offline CI tool for capturing and comparing chat preprocessing evidence. It i
 
 ## Supported execution
 
-Python >=3.11. First integration target: Transformers 5.8.0, tokenizers 0.22.2. Load an explicit local `tokenizer.json` using `PreTrainedTokenizerFast`, explicit Jinja template, string-valued special tokens. Do not use AutoTokenizer or load arbitrary custom classes. Only text system/user/assistant messages. No tools, multimodal content, padding, truncation, batches, slow tokenizers or arbitrary template kwargs. Generation and continuation are booleans and mutually exclusive. Templates are trusted local configuration, not a security sandbox.
+Python >=3.11. First integration target: Transformers 5.8.0, tokenizers 0.22.2. Load an explicit local `tokenizer.json` using `PreTrainedTokenizerFast`, explicit Jinja template, string-valued special tokens. Do not use AutoTokenizer or load arbitrary custom classes. V1 supports only text system/user/assistant messages. V2 additionally supports tool messages, assistant function tool calls, and typed `text`/`image_url` content arrays. Structured content is forwarded to the template; image/audio encoding and multimodal model execution are not performed. No padding, truncation, batches, slow tokenizers or arbitrary template kwargs. Generation and continuation are booleans and mutually exclusive. Templates are trusted local configuration, not a security sandbox.
 
 ## Manifest v1
 
@@ -21,6 +21,19 @@ JSON object with exactly `schema_version`, `tokenizer`, `template`, `special_tok
 `cases` is a nonempty array. Each item has exactly `id` and `messages`. IDs are nonempty strings up to 128 characters and unique. Messages is a nonempty list of objects with exactly `role` and `content`; role is system/user/assistant and content is a string (empty string permitted).
 
 Budgets: manifest <=2 MiB; tokenizer <=64 MiB; template <=128 KiB; cases <=256; total message characters <=1,000,000; individual render <=1,000,000 characters; <=262,144 IDs per observed sequence; total selected IDs <=1,000,000. Serialized snapshots and JSON reports are limited to 64 MiB of actual UTF-8 bytes including indentation and escapes. Capture checks this before returning success; JSON writing and reading use the same limit, so a successful snapshot can be read back. Special-token strings may be empty and have a 4,096-character maximum. Token-spelling text is bounded to 1,000,000 characters per case. Check before reading/expanding when possible. Native tokenization, Jinja rendering and JSON serialization can allocate before result checks: these are workflow budgets, not hard RAM/CPU sandbox limits. No unbounded corpus scan.
+
+## Manifest v2
+
+V2 has the same top-level keys as v1 and integer `schema_version: 2`. Paths, special tokens, options, case IDs and case-count rules are unchanged. Each case still has exactly `id` and `messages`; message validation is richer:
+
+- Roles are `system`, `user`, `assistant`, and `tool`.
+- `content` is UTF-8 text, a nonempty typed content array, or `null` only for an assistant message with tool calls.
+- A typed content part is exactly `{ "type": "text", "text": "..." }` or `{ "type": "image_url", "image_url": { "url": "...", "detail": "auto|low|high" } }`. `detail` is optional. URLs are nonempty text and are not fetched.
+- Assistant `tool_calls` is a nonempty array of exact `{id,type,function}` objects. `type` is `function`; `function` is exactly `{name,arguments}`. IDs and names are nonempty strings up to 128 characters. `arguments` is a string containing a finite JSON object with unique keys.
+- A tool message has exactly `role`, `content`, and `tool_call_id`, with optional nonempty `name`. Its ID must match one pending call from the immediately preceding assistant turn. Parallel calls may be answered in any order, but each exactly once.
+- A new non-tool turn and the end of the case require all calls to be resolved. Orphaned, duplicate, missing, overlapping, or malformed calls are invalid.
+
+V2 adds budgets of <=1,024 messages per case, <=256 content parts per content array, and <=256 tool calls per assistant message. IDs, names, argument text, content text, and content-part URLs all count toward the existing 1,000,000-character total message budget. Validation completes before Transformers is imported or the worker starts.
 
 ## Capture API and observations
 
@@ -68,6 +81,12 @@ Selected IDs are the direct sequence for direct route; otherwise the selected en
 
 Each ID is a strict nonnegative int <=2**32-1, not bool/float. Token strings count equals selected ID count. All object keys are exact; runtime contains exactly those three nonempty version strings, including the template runtime. Apply the manifest case-count limit, render limits, per-sequence limits and total selected-ID limit to loaded snapshots too. Hash format validated, not treated as cryptographic authentication. Selected sequence must agree with options and the corresponding stored observed sequence. Snapshot is self-reported evidence, not proof of origin; input and provenance hashes do not stop a malicious author fabricating a whole snapshot.
 
+## Snapshot v2
+
+V2 has the same top-level keys and integer `schema_version: 2`. Each case has the v1 keys plus required `messages`. The message array is validated with the v2 rules above, and `messages_sha256` must equal SHA-256 of the canonical JSON encoding of those exact messages: UTF-8, `ensure_ascii=False`, `allow_nan=False`, sorted object keys, and compact `,`/`:` separators. Object key order therefore does not change the fingerprint; values, array order, roles, call arguments and typed content do.
+
+The original messages are captured before template execution and retained for offline replay. V2 snapshots are sensitive even before rendering because tool arguments/results and content-part URLs may be private. A text-only v2 snapshot has the same canonical fingerprint and observations as an equivalent v1 snapshot, so comparison across v1/v2 preserves `INPUT_CHANGED`, rendering, tokenization, postprocessing, consistency and spelling stage attribution. Structurally valid future schemas remain `UNSUPPORTED_VERSION`; malformed known schemas remain `INVALID_SNAPSHOT`.
+
 ## Pure comparison API
 
 `validate_snapshot(snapshot: dict) -> None`; raises `ContractError(code, message)` on invalid input.
@@ -81,7 +100,7 @@ Report exact top-level keys:
 - `summary`: `total`, `match`, `drift`, `incomparable` integer case counts
 - `provenance_changes`: list of `{field, baseline, candidate}` strings; include runtime, tokenizer/template/vocabulary hashes and options when changed. Artifact hash drift alone is informational, not behavioral regression.
 - `case_results`: per union of case IDs, sorted lexically, with `id`, `status`, `stages` (list of codes), `first_char_difference`, `first_token_difference` (nonnegative index or null), `lengths` ({baseline_chars,candidate_chars,baseline_tokens,candidate_tokens}; missing side null).
-- Each case MAY contain `content` ONLY if include_content=True: baseline/candidate each null or `{rendered_text,input_ids,tokens}`. Otherwise no prompt text, IDs or spellings enter a report.
+- Each case MAY contain `content` ONLY if include_content=True: baseline/candidate each null or `{rendered_text,input_ids,tokens}`. V2 cases additionally export a detached copy of `messages` when present. Otherwise no prompt text, original messages, tool data, IDs or spellings enter a report.
 
 Case IDs themselves may be sensitive; users must choose non-sensitive identifiers for sharing. Default reports contain only IDs, lengths, difference positions, fixed codes and fingerprints/version/options provenance. No source path or freeform exception text containing content.
 

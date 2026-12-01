@@ -23,7 +23,7 @@ dependencies = []
 capture = ["transformers==5.8.0", "tokenizers==0.22.2", "jinja2==3.1.6"]
 
 [project.urls]
-Homepage = "https://gedouluhui.github.io/chat-input-contract/example.html"
+Homepage = "https://github.com/gedouluhui/chat-input-contract/releases/tag/v0.2.2"
 Documentation = "https://github.com/gedouluhui/chat-input-contract/blob/main/README.md"
 Issues = "https://github.com/gedouluhui/chat-input-contract/issues"
 
@@ -35,3 +35,6 @@ where = ["src"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

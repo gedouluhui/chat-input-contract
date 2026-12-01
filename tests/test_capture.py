@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import importlib
 import json
 from pathlib import Path
@@ -28,6 +29,37 @@ def fixture(directory):
     return manifest
 
 
+def rich_fixture(directory):
+    manifest = fixture(directory)
+    manifest['schema_version'] = 2
+    manifest['cases'] = [{'id': 'tool-chat', 'messages': [
+        {'role': 'user', 'content': [{'type': 'text', 'text': 'hello'}]},
+        {'role': 'assistant', 'content': None, 'tool_calls': [{
+            'id': 'call-1', 'type': 'function',
+            'function': {'name': 'world', 'arguments': '{"query":"hello"}'},
+        }]},
+        {'role': 'tool', 'tool_call_id': 'call-1', 'content': 'world'},
+        {'role': 'assistant', 'content': 'hello'},
+    ]}]
+    (Path(directory) / 'chat.jinja').write_text(
+        '{{ bos_token }}{% for m in messages %}'
+        '{% if m.content is string %}{{ m.content }}'
+        '{% elif m.content is not none %}{% for part in m.content %}'
+        '{% if part.type == "text" %}{{ part.text }}{% endif %}{% endfor %}{% endif %}'
+        '{% if m.tool_calls is defined %}{% for call in m.tool_calls %}'
+        '{{ call.function.name }} {{ call.function.arguments }} {% endfor %}{% endif %}'
+        '{% if m.role == "tool" %}{{ m.tool_call_id }} {{ m.content }} {% endif %}'
+        '{{ eos_token }} {% endfor %}', encoding='utf-8')
+    (Path(directory) / 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
+    return manifest
+
+
+def canonical_sha256(value):
+    raw = json.dumps(value, ensure_ascii=False, allow_nan=False,
+                     sort_keys=True, separators=(',', ':')).encode('utf-8')
+    return hashlib.sha256(raw).hexdigest()
+
+
 class CaptureTests(unittest.TestCase):
     def setUp(self):
         try:
@@ -51,6 +83,57 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(c['postprocessed_ids'], [1, 1, 3, 5, 6, 2, 4, 5, 2])
         self.assertEqual(s, self.capture(self.save()))
         self.assertNotIn(str(self.root), json.dumps(s))
+
+    def test_v2_rich_capture_records_messages_and_real_tokenizer_observations(self):
+        from chat_input_contract.core import validate_snapshot
+        self.manifest = rich_fixture(self.root)
+        value = self.capture(self.save())
+        self.assertEqual(value['schema_version'], 2)
+        self.assertEqual(value['producer'], 'chat-input-contract/0.2.2')
+        case = value['cases'][0]
+        self.assertEqual(case['messages'], self.manifest['cases'][0]['messages'])
+        self.assertEqual(case['messages_sha256'], canonical_sha256(case['messages']))
+        self.assertEqual(case['direct_ids'], case['unprocessed_ids'])
+        self.assertEqual(len(case['tokens']), len(case['input_ids']))
+        self.assertIn('world', case['rendered_text'])
+        self.assertIn('call-1', case['rendered_text'])
+        validate_snapshot(value)
+        replay = json.loads(json.dumps(value))
+        validate_snapshot(replay)
+        self.assertEqual(replay, value)
+
+    def test_v2_text_capture_replays_against_v1_snapshot(self):
+        from chat_input_contract.core import compare_snapshots
+        legacy = self.capture(self.save())
+        self.manifest['schema_version'] = 2
+        current = self.capture(self.save('v2.json'))
+        self.assertEqual(legacy['schema_version'], 1)
+        self.assertEqual(current['schema_version'], 2)
+        self.assertEqual(current['cases'][0]['messages'],
+                         self.manifest['cases'][0]['messages'])
+        self.assertEqual(current['cases'][0]['messages_sha256'],
+                         legacy['cases'][0]['messages_sha256'])
+        self.assertEqual(compare_snapshots(legacy, current)['status'], 'match')
+        path = self.root / 'replayed-v2.json'
+        path.write_text(json.dumps(current), encoding='utf-8')
+        loaded = json.loads(path.read_text(encoding='utf-8'))
+        self.assertEqual(compare_snapshots(legacy, loaded)['status'], 'match')
+
+    def test_v2_malformed_calls_fail_before_native_execution(self):
+        self.manifest = rich_fixture(self.root)
+        original = copy.deepcopy(self.manifest)
+        mutations = [
+            lambda m: m['cases'][0]['messages'][1]['tool_calls'][0].pop('id'),
+            lambda m: m['cases'][0]['messages'][1]['tool_calls'][0].update(type='other'),
+            lambda m: m['cases'][0]['messages'][1]['tool_calls'][0]['function'].update(arguments='{bad'),
+            lambda m: m['cases'][0]['messages'][2].update(tool_call_id='missing'),
+        ]
+        for index, mutate in enumerate(mutations):
+            with self.subTest(index=index):
+                self.manifest = copy.deepcopy(original); mutate(self.manifest)
+                with self.assertRaises(ValueError) as caught:
+                    self.capture(self.save())
+                self.assertEqual(caught.exception.code, 'INVALID_MANIFEST')
 
     def test_template_runtime_version_is_recorded(self):
         import importlib.metadata
