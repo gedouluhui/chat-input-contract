@@ -5,9 +5,10 @@ import sys
 import types
 import unittest
 from unittest.mock import patch
+
 import test_core as _core_tests
-import test_io as _io_tests
 import test_explain as _explain_tests
+import test_io as _io_tests
 
 
 class MutationControls(unittest.TestCase):

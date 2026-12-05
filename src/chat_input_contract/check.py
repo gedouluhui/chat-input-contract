@@ -1,6 +1,7 @@
 """In-memory live comparison against an explicitly reviewed baseline."""
 from dataclasses import dataclass
 from pathlib import Path
+
 from . import capture
 from .core import validate_snapshot
 from .explain import explain_snapshots

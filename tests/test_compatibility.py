@@ -1,8 +1,9 @@
 import copy
 import hashlib
 import json
-from pathlib import Path
 import unittest
+from pathlib import Path
+
 from chat_input_contract import compare_snapshots, validate_snapshot
 
 

@@ -4,8 +4,9 @@ from __future__ import annotations
 import json
 import math
 import os
-from pathlib import Path
 import tempfile
+from pathlib import Path
+
 from .errors import ContractError
 
 MAX_JSON_BYTES = 64 * 1024 * 1024

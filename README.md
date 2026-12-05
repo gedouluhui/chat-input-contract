@@ -1,6 +1,10 @@
 # Chat Input Contract
 
 [![CI](https://github.com/gedouluhui/chat-input-contract/actions/workflows/ci.yml/badge.svg)](https://github.com/gedouluhui/chat-input-contract/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/tag/gedouluhui/chat-input-contract?label=release&sort=semver)](https://github.com/gedouluhui/chat-input-contract/releases)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://github.com/gedouluhui/chat-input-contract/blob/main/pyproject.toml)
+[![License](https://img.shields.io/github/license/gedouluhui/chat-input-contract)](LICENSE)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gedouluhui/chat-input-contract/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gedouluhui/chat-input-contract)
 
 **Catch chat-preprocessing drift before you blame the model.**
 

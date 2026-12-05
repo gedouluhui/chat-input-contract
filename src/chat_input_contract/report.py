@@ -1,6 +1,6 @@
 """Dependency-free HTML evidence report. All supplied values are escaped."""
-from html import escape
 import json
+from html import escape
 
 STYLE = '''
 :root{color-scheme:light;--ink:#172a3a;--muted:#526579;--paper:#f3f6fa;--line:#d7e0ea;--match:#12665f;--drift:#96500b;--incomparable:#a12c41}

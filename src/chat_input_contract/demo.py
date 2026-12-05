@@ -1,8 +1,9 @@
 """Generate original tiny fixtures and exercise real good, bad and repaired paths."""
 from pathlib import Path
+
 from .capture import capture_manifest
-from .explain import explain_snapshots
 from .errors import ContractError
+from .explain import explain_snapshots
 from .io import write_bytes, write_json
 from .report import render_html
 

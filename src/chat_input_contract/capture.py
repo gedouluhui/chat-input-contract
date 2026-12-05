@@ -4,19 +4,31 @@ from __future__ import annotations
 import base64
 import copy
 import ctypes
-from dataclasses import dataclass
 import hashlib
 import importlib.metadata
 import json
 import os
-from pathlib import Path
 import signal
 import subprocess
 import sys
 import threading
 import time
-from .core import (MAX_CASES, MAX_CHARS, MAX_SEQUENCE, MAX_TOTAL_IDS, canonical_digest,
-                   exact_keys, require, text, validate_messages, validate_options, validate_snapshot)
+from dataclasses import dataclass
+from pathlib import Path
+
+from .core import (
+    MAX_CASES,
+    MAX_CHARS,
+    MAX_SEQUENCE,
+    MAX_TOTAL_IDS,
+    canonical_digest,
+    exact_keys,
+    require,
+    text,
+    validate_messages,
+    validate_options,
+    validate_snapshot,
+)
 from .errors import ContractError
 from .io import decode_json, json_bytes, load_json, read_bytes
 
@@ -36,11 +48,14 @@ def _close_stream(stream):
 
 def _limit_worker_memory():
     """Apply an address-space ceiling in the child, where the OS supports it."""
+    # `resource` only exists on POSIX. The caller reaches this path only under
+    # os.name == 'posix', so the platform-specific attributes are real at runtime
+    # even though a Windows type check cannot see them.
     import resource
-    soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+    soft, hard = resource.getrlimit(resource.RLIMIT_AS)  # type: ignore[attr-defined]
     limits = [CAPTURE_MEMORY_LIMIT_BYTES]
-    limits.extend(limit for limit in (soft, hard) if limit != resource.RLIM_INFINITY)
-    resource.setrlimit(resource.RLIMIT_AS, (min(limits), hard))
+    limits.extend(limit for limit in (soft, hard) if limit != resource.RLIM_INFINITY)  # type: ignore[attr-defined]
+    resource.setrlimit(resource.RLIMIT_AS, (min(limits), hard))  # type: ignore[attr-defined]
 
 
 class _JOBOBJECT_BASIC_LIMIT_INFORMATION(ctypes.Structure):
@@ -278,7 +293,7 @@ def _run_worker(worker, payload, *, env=None):
     exceeded = threading.Event()
     read_errors = []
     total = 0
-    process = None
+    process: subprocess.Popen | _WindowsWorkerProcess | None = None
     threads = []
     need_group_cleanup = False
     deadline = time.monotonic() + CAPTURE_TIMEOUT_SECONDS
@@ -371,7 +386,7 @@ def _run_worker(worker, payload, *, env=None):
             try:
                 if need_group_cleanup and os.name == 'posix':
                     try:
-                        os.killpg(process.pid, signal.SIGKILL)
+                        os.killpg(process.pid, signal.SIGKILL)  # type: ignore[attr-defined]
                     except OSError:
                         pass
                 if process.poll() is None:
@@ -381,7 +396,7 @@ def _run_worker(worker, payload, *, env=None):
                         pass
                 process.wait()
             finally:
-                if os.name == 'nt':
+                if isinstance(process, _WindowsWorkerProcess):
                     process.close()
             for stream in (process.stdin, process.stdout, process.stderr):
                 if stream is not None:

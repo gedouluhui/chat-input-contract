@@ -2,9 +2,9 @@ import copy
 import hashlib
 import importlib
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 
 def fixture(directory):

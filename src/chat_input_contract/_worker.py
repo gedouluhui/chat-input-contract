@@ -1,6 +1,7 @@
 """Private native-dependency worker. Input travels on stdin, never argv or disk."""
 import base64
 import sys
+
 from .errors import ContractError
 from .io import decode_json, json_bytes
 

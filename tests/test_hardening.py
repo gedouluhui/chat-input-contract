@@ -3,15 +3,17 @@ import hashlib
 import io
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
+from test_capture import fixture
+
 import chat_input_contract.capture as capture
 from chat_input_contract.cli import main
-from test_capture import fixture
 
 
 class HardeningTests(unittest.TestCase):

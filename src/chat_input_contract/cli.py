@@ -1,6 +1,7 @@
 """Offline CLI. Match=0, drift=1, incomparable or rejected input=2."""
 import argparse
 import sys
+
 from . import __version__
 from .core import compare_snapshots
 from .errors import ContractError
@@ -90,7 +91,7 @@ def main(argv=None):
             print(f'Demo verified: safe={result["safe"]}, broken={result["broken"]}, cases={result["cases"]}.')
             return 0
         if args.command == 'check':
-            from .check import prepare_check, check_prepared
+            from .check import check_prepared, prepare_check
             prepared = prepare_check(args.manifest, args.baseline)
             inputs = prepared.protected
             _preflight(args, inputs)

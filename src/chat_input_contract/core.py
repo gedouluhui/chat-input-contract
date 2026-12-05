@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import re
+
 from .errors import ContractError
 
 MAX_CASES = 256
@@ -128,7 +129,7 @@ def validate_messages(messages, code='INVALID_MANIFEST', *, rich=True):
         return total
 
     require(len(messages) <= MAX_MESSAGES, 'Message budget exceeded.', 'BUDGET_EXCEEDED')
-    pending = set()
+    pending: set = set()
     seen_calls = set()
     total = 0
     for message in messages:
@@ -252,7 +253,7 @@ def validate_snapshot(snapshot: dict) -> None:
 
 
 def first_difference(a, b):
-    for index, (left, right) in enumerate(zip(a, b)):
+    for index, (left, right) in enumerate(zip(a, b, strict=False)):
         if left != right:
             return index
     return None if len(a) == len(b) else min(len(a), len(b))

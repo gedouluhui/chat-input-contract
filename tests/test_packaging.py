@@ -1,6 +1,6 @@
-from pathlib import Path
 import tomllib
 import unittest
+from pathlib import Path
 
 
 class PackagingTests(unittest.TestCase):

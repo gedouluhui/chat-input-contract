@@ -16,3 +16,9 @@ artifacts/
 *-report.html
 .superpowers/
 docs/superpowers/
+
+# Local verification virtualenvs
+.venv*/
+
+# Internal planning notes
+.superpowers/

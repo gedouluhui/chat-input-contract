@@ -1,6 +1,8 @@
 import importlib
 import unittest
+
 from test_core import snapshot
+
 from chat_input_contract.core import compare_snapshots
 
 

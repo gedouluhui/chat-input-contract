@@ -1,6 +1,8 @@
 """Bounded evidence windows and cautious interpretation, without model dependencies."""
 from difflib import SequenceMatcher
+
 from .core import compare_snapshots, require
+from .errors import ContractError
 
 ALIGNMENT_CELLS = 65_536
 ALIGNMENT_ITEMS = 4_096
@@ -31,19 +33,20 @@ def sequence_changes(a, b, *, include_content=False, kind='tokens'):
     na, nb = a_end-prefix, b_end-prefix
     if na*nb <= ALIGNMENT_CELLS and na+nb <= ALIGNMENT_ITEMS:
         mode = 'bounded'
-        operations = [(prefix+i, prefix+j, prefix+k, prefix+l)
-                      for tag, i, j, k, l in SequenceMatcher(None, a[prefix:a_end], b[prefix:b_end], autojunk=False).get_opcodes()
+        operations = [(prefix+a0, prefix+a1, prefix+b0, prefix+b1)
+                      for tag, a0, a1, b0, b1 in SequenceMatcher(None, a[prefix:a_end], b[prefix:b_end], autojunk=False).get_opcodes()
                       if tag != 'equal']
     else:
         mode, operations = 'enclosing', [(prefix, a_end, prefix, b_end)]
     selected = operations if len(operations) <= MAX_WINDOWS else operations[:2] + operations[-1:]
     windows = []
-    for i, j, k, l in selected:
-        w = {'baseline_start': i, 'baseline_end': j, 'candidate_start': k, 'candidate_end': l,
-             'removed_count': j-i, 'added_count': l-k}
+    for base_start, base_end, cand_start, cand_end in selected:
+        w = {'baseline_start': base_start, 'baseline_end': base_end,
+             'candidate_start': cand_start, 'candidate_end': cand_end,
+             'removed_count': base_end - base_start, 'added_count': cand_end - cand_start}
         if include_content:
-            w['baseline_preview'] = _preview(a, i, j, kind)
-            w['candidate_preview'] = _preview(b, k, l, kind)
+            w['baseline_preview'] = _preview(a, base_start, base_end, kind)
+            w['candidate_preview'] = _preview(b, cand_start, cand_end, kind)
         windows.append(w)
     return {'alignment': mode, 'total_windows': len(operations),
             'omitted_windows': len(operations)-len(selected), 'windows': windows}
@@ -77,6 +80,9 @@ def explain_snapshots(baseline, candidate, *, include_content=False):
     right = {c['id']: c for c in candidate['cases']}
     for row in report['case_results']:
         a, b = left.get(row['id']), right.get(row['id'])
+        if a is None or b is None:
+            raise ContractError('INVALID_SNAPSHOT',
+                                'Case identity is missing from one of the snapshots.')
         stage, notes = _interpret(row, a, b)
         if stage == 'consistency':
             row['stages'] = [s for s in row['stages'] if s != 'POSTPROCESSING_CHANGED']
