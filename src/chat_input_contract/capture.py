@@ -52,10 +52,10 @@ def _limit_worker_memory():
     # os.name == 'posix', so the platform-specific attributes are real at runtime
     # even though a Windows type check cannot see them.
     import resource
-    soft, hard = resource.getrlimit(resource.RLIMIT_AS)  # type: ignore[attr-defined]
+    soft, hard = resource.getrlimit(resource.RLIMIT_AS)  # type: ignore[attr-defined, unused-ignore]
     limits = [CAPTURE_MEMORY_LIMIT_BYTES]
-    limits.extend(limit for limit in (soft, hard) if limit != resource.RLIM_INFINITY)  # type: ignore[attr-defined]
-    resource.setrlimit(resource.RLIMIT_AS, (min(limits), hard))  # type: ignore[attr-defined]
+    limits.extend(limit for limit in (soft, hard) if limit != resource.RLIM_INFINITY)  # type: ignore[attr-defined, unused-ignore]
+    resource.setrlimit(resource.RLIMIT_AS, (min(limits), hard))  # type: ignore[attr-defined, unused-ignore]
 
 
 class _JOBOBJECT_BASIC_LIMIT_INFORMATION(ctypes.Structure):
@@ -100,7 +100,7 @@ class _JOBOBJECT_BASIC_ACCOUNTING_INFORMATION(ctypes.Structure):
 
 
 def _windows_os_error(action):
-    error = ctypes.get_last_error()
+    error = ctypes.get_last_error()  # type: ignore[attr-defined, unused-ignore]
     return OSError(error, f'{action}: {os.strerror(error)}')
 
 
@@ -111,7 +111,7 @@ class _WindowsWorkerProcess:
         import _winapi
         import msvcrt
 
-        kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
         kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
         kernel32.CreateJobObjectW.restype = ctypes.c_void_p
         kernel32.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int,
@@ -162,18 +162,18 @@ class _WindowsWorkerProcess:
             child_fds = [stdin_read, stdout_write, stderr_write]
             for fd in child_fds:
                 os.set_inheritable(fd, True)
-            startup = subprocess.STARTUPINFO()
-            startup.dwFlags = subprocess.STARTF_USESTDHANDLES
-            startup.hStdInput = msvcrt.get_osfhandle(stdin_read)
-            startup.hStdOutput = msvcrt.get_osfhandle(stdout_write)
-            startup.hStdError = msvcrt.get_osfhandle(stderr_write)
+            startup = subprocess.STARTUPINFO()  # type: ignore[attr-defined, unused-ignore]
+            startup.dwFlags = subprocess.STARTF_USESTDHANDLES  # type: ignore[attr-defined, unused-ignore]
+            startup.hStdInput = msvcrt.get_osfhandle(stdin_read)  # type: ignore[attr-defined, unused-ignore]
+            startup.hStdOutput = msvcrt.get_osfhandle(stdout_write)  # type: ignore[attr-defined, unused-ignore]
+            startup.hStdError = msvcrt.get_osfhandle(stderr_write)  # type: ignore[attr-defined, unused-ignore]
             startup.lpAttributeList = {
                 'handle_list': [startup.hStdInput, startup.hStdOutput, startup.hStdError]}
             flags = (getattr(subprocess, 'CREATE_NO_WINDOW', 0) |
                      0x00000004 | 0x00080000)  # CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT
             if env is not None:
                 flags |= 0x00000400  # CREATE_UNICODE_ENVIRONMENT
-            process, thread, self.pid, _ = _winapi.CreateProcess(
+            process, thread, self.pid, _ = _winapi.CreateProcess(  # type: ignore[attr-defined, unused-ignore]
                 os.fsdecode(command[0]), subprocess.list2cmdline(command), None, None,
                 True, flags, env, None, startup)
             if not kernel32.AssignProcessToJobObject(self._job, process):
@@ -386,7 +386,7 @@ def _run_worker(worker, payload, *, env=None):
             try:
                 if need_group_cleanup and os.name == 'posix':
                     try:
-                        os.killpg(process.pid, signal.SIGKILL)  # type: ignore[attr-defined]
+                        os.killpg(process.pid, signal.SIGKILL)  # type: ignore[attr-defined, unused-ignore]
                     except OSError:
                         pass
                 if process.poll() is None:
