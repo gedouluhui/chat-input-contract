@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from chat_input_contract.core import V2_PRODUCER
+
 
 def fixture(directory):
     from tokenizers import Tokenizer, models, pre_tokenizers, processors
@@ -89,7 +91,7 @@ class CaptureTests(unittest.TestCase):
         self.manifest = rich_fixture(self.root)
         value = self.capture(self.save())
         self.assertEqual(value['schema_version'], 2)
-        self.assertEqual(value['producer'], 'chat-input-contract/0.2.2')
+        self.assertEqual(value['producer'], V2_PRODUCER)
         case = value['cases'][0]
         self.assertEqual(case['messages'], self.manifest['cases'][0]['messages'])
         self.assertEqual(case['messages_sha256'], canonical_sha256(case['messages']))

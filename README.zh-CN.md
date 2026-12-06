@@ -9,7 +9,7 @@
 在源码目录，使用 Python 3.11+；也可直接安装 Release wheel，无需检出源码：
 
 ```sh
-python -m pip install "https://github.com/gedouluhui/chat-input-contract/releases/download/v0.2.2/chat_input_contract-0.2.2-py3-none-any.whl[capture]"
+python -m pip install "https://github.com/gedouluhui/chat-input-contract/releases/download/v0.2.3/chat_input_contract-0.2.3-py3-none-any.whl[capture]"
 python -m pip install ".[capture]"
 chat-input-contract demo --out demo-output
 ```
@@ -100,7 +100,7 @@ python -m unittest discover -s tests -v
 
 ### 安装
 ```sh
-python -m pip install "https://github.com/gedouluhui/chat-input-contract/releases/download/v0.2.2/chat_input_contract-0.2.2-py3-none-any.whl[capture]"
+python -m pip install "https://github.com/gedouluhui/chat-input-contract/releases/download/v0.2.3/chat_input_contract-0.2.3-py3-none-any.whl[capture]"
 python -m pip install ".[capture]"
 ```
 不带 `capture` 时 `python -m pip install .` 仅安装纯比较/报告 CLI。
@@ -121,7 +121,7 @@ chat-input-contract compare demo-output/direct-snapshot.json demo-output/broken-
 证据使用原创本地 fixture 和真实 Transformers/tokenizers 调用、严格输入与覆盖检查、重复特殊 token 漂移及修复、输出保护、隐私行为、HTML 转义、v1/v2回放、畸形工具调用对照和内存变异对照。覆盖范围是声明的本地 fast-tokenizer/文本渲染子集（含结构化工具/模板输入），不是模型推理或在线服务一致性。
 
 ### 支持状态
-版本 0.2.2 支持 Python 3.11+。采集固定使用 Transformers 5.8.0、tokenizers 0.22.2 和 Jinja2 3.1.6；不隐式认证更新版本。已保存快照对比无第三方运行时依赖。维护为尽力而为，不提供 SLA。
+版本 0.2.3 支持 Python 3.11+。采集固定使用 Transformers 5.8.0、tokenizers 0.22.2 和 Jinja2 3.1.6；不隐式认证更新版本。已保存快照对比无第三方运行时依赖。维护为尽力而为，不提供 SLA。
 
 ### 限制
 不支持 AutoTokenizer 发现、自定义/慢速 tokenizer、图片/音频编码、多模态模型执行、任意内容块类型、任意模板参数、批处理/填充/截断、在线 vLLM/llama.cpp 一致性或模型质量评估。快照包含敏感的渲染提示词、可逆token信息，以及schema v2的原始消息/工具数据。

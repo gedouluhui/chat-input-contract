@@ -21,6 +21,7 @@ from .core import (
     MAX_CHARS,
     MAX_SEQUENCE,
     MAX_TOTAL_IDS,
+    V2_PRODUCER,
     canonical_digest,
     exact_keys,
     require,
@@ -507,7 +508,10 @@ def execute_capture(manifest: dict, raw: bytes, template_raw: bytes) -> dict:
         tokenizer = PreTrainedTokenizerFast(tokenizer_object=backend, chat_template=template,
                                            **manifest['special_tokens'])
         result = {
-            'schema_version': manifest['schema_version'], 'producer': 'chat-input-contract/0.2.2',
+            'schema_version': manifest['schema_version'],
+            # The producer identifies the schema generation, not the release version:
+            # schema v2 is pinned to V2_PRODUCER for compatibility.
+            'producer': V2_PRODUCER,
             'runtime': {name: importlib.metadata.version(name) for name in ('transformers', 'tokenizers', 'jinja2')},
             'artifacts': {
                 'tokenizer_sha256': digest(raw), 'template_sha256': digest(template_raw),

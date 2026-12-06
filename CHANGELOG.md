@@ -6,6 +6,11 @@
 
 ## Unreleased
 
+## 0.2.3 — 2026-12-06
+
+- Enforce `ruff` and `mypy` in CI and pre-commit, ship `py.typed` inside the wheel, and add a `nox` matrix for Python 3.10–3.13 plus an OpenSSF Scorecard workflow.
+- Derive the runtime version from a single `_version` module while keeping the schema-v2 producer pinned to `V2_PRODUCER`, so a release bump no longer changes the on-disk contract.
+
 ## 0.2.2 — 2026-12-01
 
 - Add backward-readable manifest/snapshot schema v2 for tool messages, assistant function tool calls, and typed content arrays while preserving schema v1 captures and canonical message fingerprints.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chat-input-contract"
-version = "0.2.2"
+version = "0.2.3"
 description = "Offline evidence and CI contracts for chat template and tokenizer preprocessing"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -23,7 +23,7 @@ dependencies = []
 capture = ["transformers==5.8.0", "tokenizers==0.22.2", "jinja2==3.1.6"]
 
 [project.urls]
-Homepage = "https://github.com/gedouluhui/chat-input-contract/releases/tag/v0.2.2"
+Homepage = "https://github.com/gedouluhui/chat-input-contract/releases/tag/v0.2.3"
 Documentation = "https://github.com/gedouluhui/chat-input-contract/blob/main/README.md"
 Issues = "https://github.com/gedouluhui/chat-input-contract/issues"
 
