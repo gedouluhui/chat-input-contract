@@ -4,6 +4,8 @@ import importlib
 import json
 import unittest
 
+from chat_input_contract.core import V2_PRODUCER
+
 
 def snapshot():
     return {
@@ -41,7 +43,7 @@ def rich_messages():
 def v2_snapshot(messages=None):
     value = snapshot()
     value['schema_version'] = 2
-    value['producer'] = 'chat-input-contract/0.2.2'
+    value['producer'] = V2_PRODUCER
     messages = rich_messages() if messages is None else messages
     value['cases'][0]['messages'] = copy.deepcopy(messages)
     value['cases'][0]['messages_sha256'] = canonical_sha256(messages)

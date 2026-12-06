@@ -39,7 +39,7 @@ A chat template already adds BOS/EOS. A second tokenization call adds them again
 From a release wheel (no checkout needed), or from a source checkout with Python 3.11+:
 
 ```sh
-python -m pip install "https://github.com/gedouluhui/chat-input-contract/releases/download/v0.2.2/chat_input_contract-0.2.2-py3-none-any.whl[capture]"
+python -m pip install "https://github.com/gedouluhui/chat-input-contract/releases/download/v0.2.3/chat_input_contract-0.2.3-py3-none-any.whl[capture]"
 python -m pip install ".[capture]"
 chat-input-contract demo --out demo-output
 ```
@@ -195,7 +195,7 @@ from chat_input_contract.check import check_manifest
 live_report = check_manifest("manifest.json", "baseline.json")
 ```
 
-`capture` is optional. `python -m pip install .` installs only the pure compare/report CLI; the release wheel installs the same way with `python -m pip install "https://github.com/gedouluhui/chat-input-contract/releases/download/v0.2.2/chat_input_contract-0.2.2-py3-none-any.whl"`.
+`capture` is optional. `python -m pip install .` installs only the pure compare/report CLI; the release wheel installs the same way with `python -m pip install "https://github.com/gedouluhui/chat-input-contract/releases/download/v0.2.3/chat_input_contract-0.2.3-py3-none-any.whl"`.
 
 ## Verification
 
@@ -243,7 +243,7 @@ Expected: The duplicate-special-token path is reported as drift and exits 1.
 Evidence uses original local fixtures and real Transformers/tokenizers calls, strict input and coverage checks, duplicate-special-token drift and repair, output preservation, privacy behavior, HTML escaping, v1/v2 replay, malformed tool-call controls, and in-memory mutation controls. Coverage is the declared local fast-tokenizer/text-rendering subset, including structured tool/template inputs, not model inference or serving parity.
 
 ### Support status
-Version 0.2.2 supports Python 3.11+. Capture is pinned to Transformers 5.8.0, tokenizers 0.22.2, and Jinja2 3.1.6; newer versions are not implicitly certified. Saved-snapshot comparison has no third-party runtime dependencies. Maintenance is best-effort with no SLA.
+Version 0.2.3 supports Python 3.11+. Capture is pinned to Transformers 5.8.0, tokenizers 0.22.2, and Jinja2 3.1.6; newer versions are not implicitly certified. Saved-snapshot comparison has no third-party runtime dependencies. Maintenance is best-effort with no SLA.
 
 ### Limitations
 AutoTokenizer discovery, custom/slow tokenizers, image/audio encoding, multimodal model execution, arbitrary content-part types, arbitrary template kwargs, batching/padding/truncation, live vLLM/llama.cpp parity, and model-quality evaluation are unsupported. Snapshots contain sensitive rendered prompts, reversible token information, and (for schema v2) original messages/tool data.
