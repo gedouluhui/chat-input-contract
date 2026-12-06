@@ -1,16 +1,17 @@
 import contextlib
-import hashlib
 import importlib
 import io
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
 from test_capture import fixture
+
 from chat_input_contract.capture import capture_manifest
 from chat_input_contract.io import write_json
 

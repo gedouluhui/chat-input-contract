@@ -1,26 +1,30 @@
 import ctypes
 import json
 import os
-from pathlib import Path
 import signal
 import subprocess
 import tempfile
 import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
+if os.name == 'nt':
+    # `ctypes.wintypes` is a submodule; importing `ctypes` alone no longer makes it
+    # reachable on Python 3.12+.
+    import ctypes.wintypes  # noqa: F401
+
+from tests.test_core import snapshot
 
 from chat_input_contract.capture import _run_worker
 from chat_input_contract.core import validate_snapshot
 from chat_input_contract.errors import ContractError
-from tests.test_core import snapshot
-
 
 MIB = 1024 * 1024
 
 
 def process_is_running(pid):
     if os.name == 'nt':
-        from ctypes import wintypes
         kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
         kernel32.OpenProcess.argtypes = [ctypes.wintypes.DWORD, ctypes.wintypes.BOOL,
                                          ctypes.wintypes.DWORD]
@@ -119,11 +123,11 @@ class CaptureLimitTests(unittest.TestCase):
         try:
             with patch('chat_input_contract.capture.CAPTURE_TIMEOUT_SECONDS', 2):
                 self.assert_capture_error('CAPTURE_TIMEOUT', worker)
-            for name, path in zip(('parent', 'child', 'grandchild'), pid_files):
+            for name, path in zip(('parent', 'child', 'grandchild'), pid_files, strict=False):
                 self.assertTrue(path.is_file(), f'{name} did not start before the timeout')
                 pids.append(int(path.read_text(encoding='ascii')))
             self.assertEqual(len(set(pids)), 3)
-            for name, pid in zip(('parent', 'child', 'grandchild'), pids):
+            for name, pid in zip(('parent', 'child', 'grandchild'), pids, strict=False):
                 self.assertFalse(process_is_running(pid), f'{name} {pid} survived CAPTURE_TIMEOUT')
         finally:
             for pid in reversed(pids):
@@ -172,7 +176,7 @@ class CaptureLimitTests(unittest.TestCase):
 
     def test_structurally_valid_new_schema_is_unsupported(self):
         value = snapshot()
-        value['schema_version'] = 2
+        value['schema_version'] = 3
         with self.assertRaises(ContractError) as caught:
             validate_snapshot(value)
         self.assertEqual(caught.exception.code, 'UNSUPPORTED_VERSION')
@@ -186,7 +190,7 @@ class CaptureLimitTests(unittest.TestCase):
 
     def test_malformed_new_schema_remains_invalid_snapshot(self):
         value = snapshot()
-        value['schema_version'] = 2
+        value['schema_version'] = 3
         value['cases'][0]['tokens'] = 'not-a-list'
         with self.assertRaises(ContractError) as caught:
             validate_snapshot(value)

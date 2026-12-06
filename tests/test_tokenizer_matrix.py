@@ -3,17 +3,24 @@
 import hashlib
 import importlib.metadata
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
-from tokenizers import Tokenizer, decoders, models, normalizers, pre_tokenizers, processors, trainers
+from tokenizers import (
+    Tokenizer,
+    decoders,
+    models,
+    normalizers,
+    pre_tokenizers,
+    processors,
+    trainers,
+)
 
 from chat_input_contract.capture import capture_manifest
 from chat_input_contract.check import check_manifest
 from chat_input_contract.core import compare_snapshots
 from chat_input_contract.explain import explain_snapshots
-
 
 TEXT_TEMPLATE = '{{ messages[0].content }}'
 CHAT_TEMPLATE = (

@@ -2,20 +2,33 @@
 from __future__ import annotations
 
 import base64
+import copy
 import ctypes
-from dataclasses import dataclass
 import hashlib
 import importlib.metadata
 import json
 import os
-from pathlib import Path
 import signal
 import subprocess
 import sys
 import threading
 import time
-from .core import (MAX_CASES, MAX_CHARS, MAX_SEQUENCE, MAX_TOTAL_IDS, exact_keys,
-                   require, text, validate_options, validate_snapshot)
+from dataclasses import dataclass
+from pathlib import Path
+
+from .core import (
+    MAX_CASES,
+    MAX_CHARS,
+    MAX_SEQUENCE,
+    MAX_TOTAL_IDS,
+    canonical_digest,
+    exact_keys,
+    require,
+    text,
+    validate_messages,
+    validate_options,
+    validate_snapshot,
+)
 from .errors import ContractError
 from .io import decode_json, json_bytes, load_json, read_bytes
 
@@ -35,11 +48,14 @@ def _close_stream(stream):
 
 def _limit_worker_memory():
     """Apply an address-space ceiling in the child, where the OS supports it."""
+    # `resource` only exists on POSIX. The caller reaches this path only under
+    # os.name == 'posix', so the platform-specific attributes are real at runtime
+    # even though a Windows type check cannot see them.
     import resource
-    soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+    soft, hard = resource.getrlimit(resource.RLIMIT_AS)  # type: ignore[attr-defined, unused-ignore]
     limits = [CAPTURE_MEMORY_LIMIT_BYTES]
-    limits.extend(limit for limit in (soft, hard) if limit != resource.RLIM_INFINITY)
-    resource.setrlimit(resource.RLIMIT_AS, (min(limits), hard))
+    limits.extend(limit for limit in (soft, hard) if limit != resource.RLIM_INFINITY)  # type: ignore[attr-defined, unused-ignore]
+    resource.setrlimit(resource.RLIMIT_AS, (min(limits), hard))  # type: ignore[attr-defined, unused-ignore]
 
 
 class _JOBOBJECT_BASIC_LIMIT_INFORMATION(ctypes.Structure):
@@ -84,7 +100,7 @@ class _JOBOBJECT_BASIC_ACCOUNTING_INFORMATION(ctypes.Structure):
 
 
 def _windows_os_error(action):
-    error = ctypes.get_last_error()
+    error = ctypes.get_last_error()  # type: ignore[attr-defined, unused-ignore]
     return OSError(error, f'{action}: {os.strerror(error)}')
 
 
@@ -95,7 +111,7 @@ class _WindowsWorkerProcess:
         import _winapi
         import msvcrt
 
-        kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
         kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
         kernel32.CreateJobObjectW.restype = ctypes.c_void_p
         kernel32.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int,
@@ -146,18 +162,18 @@ class _WindowsWorkerProcess:
             child_fds = [stdin_read, stdout_write, stderr_write]
             for fd in child_fds:
                 os.set_inheritable(fd, True)
-            startup = subprocess.STARTUPINFO()
-            startup.dwFlags = subprocess.STARTF_USESTDHANDLES
-            startup.hStdInput = msvcrt.get_osfhandle(stdin_read)
-            startup.hStdOutput = msvcrt.get_osfhandle(stdout_write)
-            startup.hStdError = msvcrt.get_osfhandle(stderr_write)
+            startup = subprocess.STARTUPINFO()  # type: ignore[attr-defined, unused-ignore]
+            startup.dwFlags = subprocess.STARTF_USESTDHANDLES  # type: ignore[attr-defined, unused-ignore]
+            startup.hStdInput = msvcrt.get_osfhandle(stdin_read)  # type: ignore[attr-defined, unused-ignore]
+            startup.hStdOutput = msvcrt.get_osfhandle(stdout_write)  # type: ignore[attr-defined, unused-ignore]
+            startup.hStdError = msvcrt.get_osfhandle(stderr_write)  # type: ignore[attr-defined, unused-ignore]
             startup.lpAttributeList = {
                 'handle_list': [startup.hStdInput, startup.hStdOutput, startup.hStdError]}
             flags = (getattr(subprocess, 'CREATE_NO_WINDOW', 0) |
                      0x00000004 | 0x00080000)  # CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT
             if env is not None:
                 flags |= 0x00000400  # CREATE_UNICODE_ENVIRONMENT
-            process, thread, self.pid, _ = _winapi.CreateProcess(
+            process, thread, self.pid, _ = _winapi.CreateProcess(  # type: ignore[attr-defined, unused-ignore]
                 os.fsdecode(command[0]), subprocess.list2cmdline(command), None, None,
                 True, flags, env, None, startup)
             if not kernel32.AssignProcessToJobObject(self._job, process):
@@ -277,7 +293,7 @@ def _run_worker(worker, payload, *, env=None):
     exceeded = threading.Event()
     read_errors = []
     total = 0
-    process = None
+    process: subprocess.Popen | _WindowsWorkerProcess | None = None
     threads = []
     need_group_cleanup = False
     deadline = time.monotonic() + CAPTURE_TIMEOUT_SECONDS
@@ -370,7 +386,7 @@ def _run_worker(worker, payload, *, env=None):
             try:
                 if need_group_cleanup and os.name == 'posix':
                     try:
-                        os.killpg(process.pid, signal.SIGKILL)
+                        os.killpg(process.pid, signal.SIGKILL)  # type: ignore[attr-defined, unused-ignore]
                     except OSError:
                         pass
                 if process.poll() is None:
@@ -380,7 +396,7 @@ def _run_worker(worker, payload, *, env=None):
                         pass
                 process.wait()
             finally:
-                if os.name == 'nt':
+                if isinstance(process, _WindowsWorkerProcess):
                     process.close()
             for stream in (process.stdin, process.stdout, process.stderr):
                 if stream is not None:
@@ -394,18 +410,13 @@ def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def canonical_digest(value):
-    return digest(json.dumps(value, ensure_ascii=False, allow_nan=False,
-                             sort_keys=True, separators=(',', ':')).encode('utf-8'))
-
-
 def manifest_inputs(path):
     """Validate before importing Transformers; return manifest and exact local inputs."""
     manifest_path = Path(path).resolve()
     manifest = load_json(manifest_path, max_bytes=2 * 1024 * 1024)
     code = 'INVALID_MANIFEST'
     exact_keys(manifest, {'schema_version', 'tokenizer', 'template', 'special_tokens', 'options', 'cases'}, code)
-    require(type(manifest['schema_version']) is int and manifest['schema_version'] == 1,
+    require(type(manifest['schema_version']) is int and manifest['schema_version'] in (1, 2),
             'Unknown manifest version.', code)
     for key in ('tokenizer', 'template'):
         name = manifest[key]
@@ -426,13 +437,8 @@ def manifest_inputs(path):
         require(text(ident, nonempty=True) and len(ident) <= 128, 'Invalid case identifier.', code)
         require(ident not in seen, 'Duplicate case identifier.', code)
         seen.add(ident)
-        require(type(case['messages']) is list and bool(case['messages']), 'Messages must be nonempty.', code)
-        for message in case['messages']:
-            exact_keys(message, {'role', 'content'}, code)
-            require(message['role'] in ('system', 'user', 'assistant'), 'Unsupported message role.', code)
-            require(text(message['content']), 'Only text messages are supported.', code)
-            chars += len(message['content'])
-            require(chars <= MAX_CHARS, 'Message character budget exceeded.', 'BUDGET_EXCEEDED')
+        chars += validate_messages(case['messages'], code, rich=manifest['schema_version'] == 2)
+        require(chars <= MAX_CHARS, 'Message character budget exceeded.', 'BUDGET_EXCEEDED')
     tokenizer = (manifest_path.parent / manifest['tokenizer']).resolve()
     template = (manifest_path.parent / manifest['template']).resolve()
     return manifest, (manifest_path, tokenizer, template)
@@ -501,7 +507,7 @@ def execute_capture(manifest: dict, raw: bytes, template_raw: bytes) -> dict:
         tokenizer = PreTrainedTokenizerFast(tokenizer_object=backend, chat_template=template,
                                            **manifest['special_tokens'])
         result = {
-            'schema_version': 1, 'producer': 'chat-input-contract/0.2.2',
+            'schema_version': manifest['schema_version'], 'producer': 'chat-input-contract/0.2.2',
             'runtime': {name: importlib.metadata.version(name) for name in ('transformers', 'tokenizers', 'jinja2')},
             'artifacts': {
                 'tokenizer_sha256': digest(raw), 'template_sha256': digest(template_raw),
@@ -513,6 +519,8 @@ def execute_capture(manifest: dict, raw: bytes, template_raw: bytes) -> dict:
         total = 0
         for case in manifest['cases']:
             messages = case['messages']
+            recorded_messages = copy.deepcopy(messages)
+            messages_sha256 = canonical_digest(recorded_messages)
             rendered = tokenizer.apply_chat_template(messages, tokenize=False, **flags)
             require(type(rendered) is str, 'Expected a text rendering.', 'CAPTURE_FAILED')
             require(len(rendered) <= MAX_CHARS, 'Render budget exceeded.', 'BUDGET_EXCEEDED')
@@ -529,11 +537,14 @@ def execute_capture(manifest: dict, raw: bytes, template_raw: bytes) -> dict:
                 postprocessed if options['add_special_tokens'] else unprocessed)
             total += len(selected)
             require(total <= MAX_TOTAL_IDS, 'Total token budget exceeded.', 'BUDGET_EXCEEDED')
-            result['cases'].append({'id': case['id'], 'messages_sha256': canonical_digest(messages),
-                                    'rendered_text': rendered, 'input_ids': selected,
-                                    'tokens': tokenizer.convert_ids_to_tokens(selected),
-                                    'direct_ids': direct, 'unprocessed_ids': unprocessed,
-                                    'postprocessed_ids': postprocessed})
+            captured = {'id': case['id'], 'messages_sha256': messages_sha256,
+                        'rendered_text': rendered, 'input_ids': selected,
+                        'tokens': tokenizer.convert_ids_to_tokens(selected),
+                        'direct_ids': direct, 'unprocessed_ids': unprocessed,
+                        'postprocessed_ids': postprocessed}
+            if manifest['schema_version'] == 2:
+                captured['messages'] = recorded_messages
+            result['cases'].append(captured)
         validate_snapshot(result)
         # A successful capture must be serializable within its own reader's limit.
         json_bytes(result)

@@ -1,6 +1,6 @@
 """Dependency-free HTML evidence report. All supplied values are escaped."""
-from html import escape
 import json
+from html import escape
 
 STYLE = '''
 :root{color-scheme:light;--ink:#172a3a;--muted:#526579;--paper:#f3f6fa;--line:#d7e0ea;--match:#12665f;--drift:#96500b;--incomparable:#a12c41}
@@ -91,7 +91,7 @@ def render_html(report: dict) -> str:
                       for key, label in (('total', 'cases'), ('match', 'match'), ('drift', 'drift'), ('incomparable', 'incomparable')))
     included = report.get('content_included', False) or any('content' in row for row in rows)
     privacy = ('Content included — keep this report private.' if included else 'Content hidden — a smaller sharing surface.')
-    privacy_note = ('Explicit content export is enabled. Rendered prompts, IDs and token spellings may reveal private input.' if included else
+    privacy_note = ('Explicit content export is enabled. Rendered prompts, original messages/tool data, IDs and token spellings may reveal private input.' if included else
                     'Prompt text, token IDs and spellings are omitted. Case names and fingerprints remain visible; review them before sharing. Snapshots are sensitive even when this report is redacted.')
     case_html = []
     for row in rows:
