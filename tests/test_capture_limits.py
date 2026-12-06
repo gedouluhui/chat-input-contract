@@ -9,6 +9,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+if os.name == 'nt':
+    # `ctypes.wintypes` is a submodule; importing `ctypes` alone no longer makes it
+    # reachable on Python 3.12+.
+    import ctypes.wintypes  # noqa: F401
+
 from tests.test_core import snapshot
 
 from chat_input_contract.capture import _run_worker
