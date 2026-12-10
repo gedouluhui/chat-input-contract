@@ -1,0 +1,15 @@
+$ chat-input-contract demo --out demo-output
+Demo verified: safe=match, broken=drift, cases=3.
+# exit 0: a matching capture and one that drifts
+
+$ chat-input-contract check demo-output/safe-manifest.json --baseline demo-output/safe-snapshot.json
+MATCH: 3 cases; 3 match, 0 drift, 0 incomparable.
+# exit 0: the same template and tokenizer produce the same tokens
+
+$ chat-input-contract check demo-output/broken-manifest.json --baseline demo-output/safe-snapshot.json
+DRIFT: 3 cases; 0 match, 3 drift, 0 incomparable.
+  case[1] drift: postprocessing; first character=None, token=1
+  case[2] drift: postprocessing; first character=None, token=1
+  case[3] drift: postprocessing; first character=None, token=1
+# exit 1: a changed template moves the first character of three prompts
+
