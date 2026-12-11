@@ -8,6 +8,11 @@ from .errors import ContractError
 from .io import check_output, load_json, write_bytes, write_json
 from .report import render_html
 
+_EXAMPLES = """examples:
+  chat-input-contract demo --out demo-output
+  chat-input-contract check manifest.json --baseline baseline.json
+"""
+
 
 class SafeParser(argparse.ArgumentParser):
     def error(self, message):
@@ -23,7 +28,9 @@ def _outputs(command, *, required=False):
 
 def parser():
     result = SafeParser(prog='chat-input-contract',
-        description='Capture and check local chat preprocessing evidence. No model or API key needed.')
+        description='Capture and check local chat preprocessing evidence. No model or API key needed.',
+        epilog=_EXAMPLES,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     result.add_argument('--version', action='version', version=f'%(prog)s {__version__}')
     sub = result.add_subparsers(dest='command', required=True)
     capture = sub.add_parser('capture', help='Capture a local manifest (sensitive baseline snapshot).')
