@@ -6,11 +6,11 @@
 [![License](https://img.shields.io/github/license/gedouluhui/chat-input-contract)](LICENSE)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gedouluhui/chat-input-contract/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gedouluhui/chat-input-contract)
 
+**Catch chat-preprocessing drift before you blame the model.**
+
 ![Recorded terminal session](docs/assets/demo.svg)
 
 *The demo writes a matching capture and one whose template drifted. `check` exits 0 against its own baseline and 1 against the other, naming the stage and the first character that moved. Paths shortened; every other character is the recorded output. Raw transcript: [docs/assets/demo.txt](docs/assets/demo.txt).*
-
-**Catch chat-preprocessing drift before you blame the model.**
 
 An offline capture → compare → evidence workflow for local chat templates and fast tokenizers. It tells you whether a change happened in the input, rendered prompt, tokenizer vocabulary, tokenization, or special-token postprocessing.
 
